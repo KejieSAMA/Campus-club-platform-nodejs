@@ -185,11 +185,16 @@ router.post('/:id/posts', async (ctx) => {
   }
   
   const membership = await ClubMember.findOne({
-    where: { user_id: user.uid, club_id: clubId, status: 'approved' }
+    where: { user_id: user.uid, club_id: clubId }
   })
   
   if (!membership) {
     ctx.throw(403, 'Only club members can create posts')
+  }
+  
+  // 社团创建者（owner）可以发布主题帖，其他成员需要已审批状态
+  if (membership.role !== 'owner' && membership.status !== 'approved') {
+    ctx.throw(403, 'Only approved club members can create posts')
   }
   
   const post = await Post.create({
@@ -264,8 +269,7 @@ async function getReplyTree(replyId, clubId) {
   const clubMember = await ClubMember.findOne({
     where: { 
       club_id: clubId, 
-      user_id: reply.author_id,
-      status: 'approved'
+      user_id: reply.author_id
     }
   })
   
@@ -285,9 +289,22 @@ async function getReplyTree(replyId, clubId) {
     children.map(child => getReplyTree(child.id, clubId))
   )
   
+  // 确定用户在社团中的角色
+  let clubRole = '游客'
+  if (clubMember) {
+    // 社团创建者（owner）总是显示为团长，其他成员根据状态显示
+    if (clubMember.role === 'owner') {
+      clubRole = 'owner'
+    } else if (clubMember.status === 'approved') {
+      clubRole = clubMember.role
+    } else {
+      clubRole = '游客'
+    }
+  }
+
   return {
     ...reply.toJSON(),
-    clubRole: clubMember ? clubMember.role : '游客',
+    clubRole: clubRole,
     children: childrenWithTree.filter(child => child !== null)
   }
 }
@@ -295,6 +312,7 @@ async function getReplyTree(replyId, clubId) {
 // 获取主题帖回复列表
 router.get('/:id/posts/:postId/replies', async (ctx) => {
   const user = auth(ctx)
+  const clubId = Number(ctx.params.id)
   const postId = Number(ctx.params.postId)
   
   const topLevelReplies = await Reply.findAll({
@@ -310,7 +328,7 @@ router.get('/:id/posts/:postId/replies', async (ctx) => {
   })
   
   const replies = await Promise.all(
-    topLevelReplies.map(reply => getReplyTree(reply.id, postId))
+    topLevelReplies.map(reply => getReplyTree(reply.id, clubId))
   )
   
   ctx.body = { success: true, replies }
