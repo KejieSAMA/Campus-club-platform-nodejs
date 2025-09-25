@@ -1,6 +1,6 @@
 ## 校园社团综合平台 - 后端服务
 
-基于 Koa + Sequelize + MySQL 的后端，提供用户、社团、活动、消息与 WebSocket 实时通知能力，支持微信小程序与 H5 端。
+基于 Koa + Sequelize + MySQL 的后端，提供用户、社团、活动、消息与 WebSocket 实时通知能力
 
 ### 技术栈
 - Koa, @koa/router, koa-bodyparser, @koa/cors
